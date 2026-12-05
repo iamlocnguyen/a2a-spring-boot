@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${DB_TEST_URL:jdbc:postgresql://127.0.0.1:54330/a2a_test}
+    username: ${DB_TEST_USER:a2a_test_app}
+    password: ${DB_TEST_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+server:
+  address: 127.0.0.1
+  port: ${SERVER_PORT:8080}
+
+app:
+  llm:
+    provider: stub
+  agent:
+    include-memory-context: true
+    memory:
+      auto-extract: true
+      async-extract: false
+      embedding:
+        enabled: true
+    training:
+      export:
+        enabled: true
+  a2a:
+    outbound:
+      allowed-private-origins: ${A2A_ALLOWED_PRIVATE_ORIGINS:http://127.0.0.1:54390}

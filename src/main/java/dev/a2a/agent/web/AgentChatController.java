@@ -33,9 +33,13 @@ public class AgentChatController {
             String message
     ) {}
 
-    public record ConversationSummary(UUID id, String title, Channel channel, Instant updatedAt) {
+    public record ConversationSummary(UUID id, String title, Channel channel, boolean tainted, Instant updatedAt) {
+        public ConversationSummary(UUID id, String title, Channel channel, Instant updatedAt) {
+            this(id, title, channel, false, updatedAt);
+        }
+
         static ConversationSummary from(Conversation c) {
-            return new ConversationSummary(c.getId(), c.getTitle(), c.getChannel(), c.getUpdatedAt());
+            return new ConversationSummary(c.getId(), c.getTitle(), c.getChannel(), c.isTainted(), c.getUpdatedAt());
         }
     }
 

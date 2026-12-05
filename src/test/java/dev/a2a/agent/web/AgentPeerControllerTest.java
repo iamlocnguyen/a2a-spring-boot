@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.a2a.agent.a2a.client.PeerCallException;
 import dev.a2a.agent.a2a.client.PeerCallException.Code;
+import dev.a2a.agent.peer.PeerAgentDtos.AskPeerResponse;
 import dev.a2a.agent.peer.PeerAgentDtos.PeerAgentView;
 import dev.a2a.agent.peer.PeerAgentDtos.PeerSkillView;
 import dev.a2a.agent.peer.PeerAgentService;
@@ -157,5 +158,37 @@ class AgentPeerControllerTest {
                                 {"name":"Dup","baseUrl":"https://dup.example.com"}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void askPeerEndpoint_returnsUntrustedReplyAndRejectsInvalidPayloads() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(peerService.askPeerDirect(eq(id), any()))
+                .thenReturn(new AskPeerResponse(id, "Sunny 24C", "ctx-1", "completed", "1.0", false, true));
+
+        mockMvc.perform(post("/api/agent/peers/" + id + "/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"What is the weather?","contextId":"ctx-1"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Sunny 24C"))
+                .andExpect(jsonPath("$.untrusted").value(true))
+                .andExpect(jsonPath("$.protocolVersion").value("1.0"));
+
+        mockMvc.perform(post("/api/agent/peers/" + id + "/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"hi","url":"https://evil.example.com"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/agent/peers/" + id + "/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"   "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.message").exists());
     }
 }

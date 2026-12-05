@@ -2,6 +2,7 @@ package dev.a2a.agent.peer;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -9,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Strict request and non-secret response DTOs for managing peer A2A agents.
+ * Strict request and non-secret response DTOs for managing and querying peer A2A agents.
  */
 public final class PeerAgentDtos {
 
@@ -45,6 +46,24 @@ public final class PeerAgentDtos {
     ) {}
 
     public record RefreshPeerRequest() {}
+
+    public record AskPeerRequest(
+            @NotBlank(message = "Message is required.")
+            @Size(max = 4000, message = "Message must not exceed 4000 characters.")
+            String message,
+            @Pattern(regexp = "^[A-Za-z0-9._:-]{1,128}$", message = "Invalid contextId format.")
+            String contextId
+    ) {}
+
+    public record AskPeerResponse(
+            UUID peerId,
+            String text,
+            String contextId,
+            String state,
+            String protocolVersion,
+            boolean truncated,
+            boolean untrusted
+    ) {}
 
     public record PeerSkillView(
             String id,

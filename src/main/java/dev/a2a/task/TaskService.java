@@ -86,7 +86,9 @@ public class TaskService {
         task.setPriority(requireNonNull(request.priority(), "Priority is required."));
         task.setDueDate(request.dueDate());
 
-        return TaskResponse.from(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        taskRepository.flush();
+        return TaskResponse.from(saved);
     }
 
     @Transactional
@@ -98,7 +100,9 @@ public class TaskService {
         verifyExpectedVersion(task, request.version());
 
         task.setStatus(requireNonNull(request.status(), "Status is required."));
-        return TaskResponse.from(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        taskRepository.flush();
+        return TaskResponse.from(saved);
     }
 
     @Transactional

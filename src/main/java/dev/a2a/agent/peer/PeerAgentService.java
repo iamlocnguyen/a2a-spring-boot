@@ -6,6 +6,8 @@ import dev.a2a.agent.a2a.client.PeerCallException.Code;
 import dev.a2a.agent.a2a.client.PeerCard;
 import dev.a2a.agent.a2a.client.PeerReply;
 import dev.a2a.agent.a2a.client.PeerUrlPolicy;
+import dev.a2a.agent.peer.PeerAgentDtos.AskPeerRequest;
+import dev.a2a.agent.peer.PeerAgentDtos.AskPeerResponse;
 import dev.a2a.agent.peer.PeerAgentDtos.CreatePeerRequest;
 import dev.a2a.agent.peer.PeerAgentDtos.PeerAgentView;
 import dev.a2a.agent.peer.PeerAgentDtos.PeerSkillView;
@@ -124,7 +126,9 @@ public class PeerAgentService {
         if (request.bearerToken() != null && !request.bearerToken().isBlank()) {
             peer.setTokenCiphertext(cipher.encrypt(id, originOf(baseUrl), request.bearerToken()));
         }
-        return toView(repository.save(peer));
+        PeerAgent saved = repository.save(peer);
+        repository.flush();
+        return toView(saved);
     }
 
     @Transactional
@@ -175,7 +179,9 @@ public class PeerAgentService {
             peer.setStatus(PeerStatus.NEVER_SYNCED);
         }
 
-        return toView(repository.save(peer));
+        PeerAgent saved = repository.save(peer);
+        repository.flush();
+        return toView(saved);
     }
 
     @Transactional
@@ -237,6 +243,45 @@ public class PeerAgentService {
                 contextId,
                 timeout
         );
+    }
+
+    /**
+     * Direct UI helper to query a discovered peer outside LLM orchestration without tainting conversations.
+     * Sanitizes bidi/control characters from the untrusted peer reply.
+     */
+    public AskPeerResponse askPeerDirect(UUID id, AskPeerRequest request) {
+        if (request == null || request.message() == null || request.message().isBlank()) {
+            throw new BadRequestException("Message is required.");
+        }
+        String ctx = request.contextId() == null || request.contextId().isBlank() ? null : request.contextId().trim();
+        PeerReply reply = askPeer(id, request.message().trim(), ctx, Duration.ofSeconds(20));
+        return new AskPeerResponse(
+                id,
+                sanitizeUntrustedReply(reply.text()),
+                reply.contextId(),
+                reply.state(),
+                reply.protocolVersion(),
+                reply.truncated(),
+                true
+        );
+    }
+
+    static String sanitizeUntrustedReply(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(raw.length());
+        raw.codePoints().forEach(cp -> {
+            // Strip C0/C1 control chars (except \n, \t) and Unicode bidi/zero-width overrides
+            boolean isAllowedWhitespace = cp == '\n' || cp == '\t';
+            boolean isControl = Character.isISOControl(cp) && !isAllowedWhitespace;
+            boolean isBidiOverride = (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069);
+            boolean isZeroWidth = cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0xFEFF;
+            if (!isControl && !isBidiOverride && !isZeroWidth) {
+                out.appendCodePoint(cp);
+            }
+        });
+        return out.toString();
     }
 
     private PeerSnapshot loadSnapshot(UUID id, boolean requireEnabled) {

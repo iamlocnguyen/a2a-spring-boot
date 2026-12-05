@@ -1,7 +1,10 @@
 package dev.a2a.agent.runtime;
 
 import dev.a2a.agent.llm.LlmMessage;
+import dev.a2a.agent.memory.MemoryExtractionService;
+import dev.a2a.agent.memory.MemoryRetriever;
 import dev.a2a.agent.runtime.AgentRuntime.RunResult;
+import dev.a2a.agent.runtime.AgentRuntime.Status;
 import dev.a2a.agent.runtime.AgentRuntime.ToolTrace;
 import dev.a2a.agent.store.Conversation;
 import dev.a2a.agent.store.ConversationMessage;
@@ -20,13 +23,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Coordinates conversation persistence, memory injection, and AgentRuntime execution.
+ * Coordinates conversation persistence, compact memory retrieval, AgentRuntime execution,
+ * and isolated post-turn memory extraction.
  */
 @Service
 public class AgentService {
@@ -40,6 +45,8 @@ public class AgentService {
     private final ConversationRepository conversations;
     private final ConversationMessageRepository messages;
     private final MemoryService memoryService;
+    private final MemoryRetriever memoryRetriever;
+    private final MemoryExtractionService extractionService;
     private final JsonMapper json;
 
     public AgentService(
@@ -51,12 +58,29 @@ public class AgentService {
             MemoryService memoryService,
             JsonMapper json
     ) {
+        this(runtime, props, clock, conversations, messages, memoryService, null, null, json);
+    }
+
+    @Autowired
+    public AgentService(
+            AgentRuntime runtime,
+            AgentProperties props,
+            Clock clock,
+            ConversationRepository conversations,
+            ConversationMessageRepository messages,
+            MemoryService memoryService,
+            MemoryRetriever memoryRetriever,
+            MemoryExtractionService extractionService,
+            JsonMapper json
+    ) {
         this.runtime = runtime;
         this.props = props;
         this.clock = clock;
         this.conversations = conversations;
         this.messages = messages;
         this.memoryService = memoryService;
+        this.memoryRetriever = memoryRetriever;
+        this.extractionService = extractionService;
         this.json = json;
     }
 
@@ -79,9 +103,20 @@ public class AgentService {
             UUID id,
             String title,
             Channel channel,
+            boolean tainted,
             Instant updatedAt,
             List<ConversationMessageView> messages
-    ) {}
+    ) {
+        public ConversationView(
+                UUID id,
+                String title,
+                Channel channel,
+                Instant updatedAt,
+                List<ConversationMessageView> messages
+        ) {
+            this(id, title, channel, false, updatedAt, messages);
+        }
+    }
 
     public ChatResponse chat(UUID conversationId, String rawMessage, Channel channel) {
         String userMessage = normalizeMessage(rawMessage);
@@ -90,7 +125,7 @@ public class AgentService {
         List<ConversationMessage> existing = messages.findByConversationIdOrderByCreatedAtAsc(conversation.getId());
         List<LlmMessage> history = toLlmHistory(existing);
         String memoryContext = channel == Channel.LOCAL_UI && props.includeMemoryContext()
-                ? buildMemoryContext()
+                ? buildMemoryContext(userMessage)
                 : "";
 
         RunState runState = new RunState(
@@ -106,6 +141,14 @@ public class AgentService {
         );
         persistTurn(conversation, userMessage, result, runState.isTainted());
 
+        if (extractionService != null
+                && channel == Channel.LOCAL_UI
+                && result.status() == Status.COMPLETED
+                && !runState.isTainted()
+                && !conversation.isTainted()) {
+            extractionService.extractAndStore(conversation.getId(), userMessage);
+        }
+
         return new ChatResponse(
                 conversation.getId(),
                 result.status().name(),
@@ -116,11 +159,19 @@ public class AgentService {
 
     @Transactional(readOnly = true)
     public ConversationView getConversation(UUID conversationId) {
+        return getConversation(conversationId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ConversationView getConversation(UUID conversationId, Channel requiredChannel) {
         if (conversationId == null) {
             throw new BadRequestException("Conversation ID is required.");
         }
         Conversation conversation = conversations.findById(conversationId)
                 .orElseThrow(() -> new NotFoundException("Conversation not found: " + conversationId));
+        if (requiredChannel != null && conversation.getChannel() != requiredChannel) {
+            throw new NotFoundException("Conversation not found: " + conversationId);
+        }
         List<ConversationMessageView> views = messages.findByConversationIdOrderByCreatedAtAsc(conversationId).stream()
                 .map(this::toMessageView)
                 .toList();
@@ -128,6 +179,7 @@ public class AgentService {
                 conversation.getId(),
                 conversation.getTitle(),
                 conversation.getChannel(),
+                conversation.isTainted(),
                 conversation.getUpdatedAt(),
                 views
         );
@@ -136,8 +188,12 @@ public class AgentService {
     @Transactional
     protected Conversation resolveOrCreateConversation(UUID conversationId, String userMessage, Channel channel) {
         if (conversationId != null) {
-            return conversations.findById(conversationId)
+            Conversation existing = conversations.findById(conversationId)
                     .orElseThrow(() -> new NotFoundException("Conversation not found: " + conversationId));
+            if (channel == Channel.A2A && existing.getChannel() != Channel.A2A) {
+                throw new NotFoundException("Conversation not found: " + conversationId);
+            }
+            return existing;
         }
         String title = userMessage.length() <= 80 ? userMessage : userMessage.substring(0, 77) + "...";
         return conversations.save(new Conversation(title, channel));
@@ -164,7 +220,10 @@ public class AgentService {
                 .toList();
     }
 
-    private String buildMemoryContext() {
+    private String buildMemoryContext(String userMessage) {
+        if (memoryRetriever != null) {
+            return memoryRetriever.buildPromptContext(userMessage);
+        }
         List<MemoryView> memories = memoryService.listRecent();
         if (memories.isEmpty()) {
             return "";

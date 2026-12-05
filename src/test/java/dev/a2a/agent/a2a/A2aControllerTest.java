@@ -122,4 +122,59 @@ class A2aControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value(-32700));
     }
+
+    @Test
+    void jsonRpc_v10SendMessageAndGetTask_supportDualDialectAndRejectConflictingContextId() throws Exception {
+        UUID convId = UUID.randomUUID();
+        when(agentService.chat(eq(null), eq("Hello v1.0"), eq(Channel.A2A)))
+                .thenReturn(new ChatResponse(convId, "COMPLETED", "Reply v1.0", List.of()));
+
+        mockMvc.perform(post("/a2a")
+                        .header("Authorization", "Bearer secret-a2a-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "jsonrpc": "2.0",
+                                  "id": "v1-send",
+                                  "method": "SendMessage",
+                                  "params": {
+                                    "configuration": {"acceptedOutputModes": ["text/plain"]},
+                                    "message": {
+                                      "role": "ROLE_USER",
+                                      "messageId": "m-1",
+                                      "parts": [{"text": "Hello v1.0"}]
+                                    }
+                                  }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.task.id").value(convId.toString()))
+                .andExpect(jsonPath("$.result.task.status.state").value("TASK_STATE_COMPLETED"))
+                .andExpect(jsonPath("$.result.task.status.message.role").value("ROLE_AGENT"))
+                .andExpect(jsonPath("$.result.task.status.message.parts[0].text").value("Reply v1.0"));
+
+        // Conflicting contextId between params.contextId and params.message.contextId -> -32602
+        UUID id1 = UUID.randomUUID();
+        UUID id2 = UUID.randomUUID();
+        mockMvc.perform(post("/a2a")
+                        .header("Authorization", "Bearer secret-a2a-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "jsonrpc": "2.0",
+                                  "id": "v1-conflict",
+                                  "method": "SendMessage",
+                                  "params": {
+                                    "contextId": "%s",
+                                    "message": {
+                                      "role": "ROLE_USER",
+                                      "contextId": "%s",
+                                      "parts": [{"text": "Hi"}]
+                                    }
+                                  }
+                                }
+                                """.formatted(id1, id2)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value(-32602));
+    }
 }

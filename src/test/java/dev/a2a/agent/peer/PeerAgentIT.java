@@ -8,15 +8,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import dev.a2a.agent.a2a.client.OutboundA2aProperties;
+import dev.a2a.agent.a2a.client.PeerUrlPolicy;
 import dev.a2a.agent.peer.PeerAgentDtos.PeerAgentView;
 import dev.a2a.agent.tool.Channel;
 import dev.a2a.agent.tool.ToolDefinition;
 import dev.a2a.agent.tool.ToolRegistry;
+import java.net.InetAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,6 +37,20 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class PeerAgentIT {
+
+    @TestConfiguration
+    static class DeterministicPeerDnsConfig {
+        @Bean
+        @Primary
+        PeerUrlPolicy peerUrlPolicy(OutboundA2aProperties props) {
+            return new PeerUrlPolicy(props, host -> {
+                if (host != null && host.endsWith(".example.com")) {
+                    return new InetAddress[]{InetAddress.getByAddress(host, new byte[]{93, (byte) 184, (byte) 216, 34})};
+                }
+                return InetAddress.getAllByName(host);
+            });
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;

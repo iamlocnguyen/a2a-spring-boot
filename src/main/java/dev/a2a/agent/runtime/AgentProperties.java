@@ -2,6 +2,7 @@ package dev.a2a.agent.runtime;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
@@ -30,6 +31,7 @@ public record AgentProperties(
         this(name, description, maxSteps, maxToolCalls, runTimeout, 4, false);
     }
 
+    @ConstructorBinding
     public AgentProperties {
         if (name == null || name.isBlank()) {
             name = "Personal A2A Orchestrator";

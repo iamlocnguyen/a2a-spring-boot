@@ -12,7 +12,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Dynamically builds the A2A Agent Card from AgentProperties and ToolRegistry
- * so any newly plugged-in AgentTool allowed on Channel.A2A appears automatically.
+ * so any newly plugged-in AgentTool allowed on Channel.A2A appears automatically,
+ * advertising both legacy v0.3 top-level URL and A2A v1.0 supportedInterfaces.
  */
 @Service
 public class A2aCardService {
@@ -20,6 +21,8 @@ public class A2aCardService {
     public record Capabilities(boolean streaming, boolean pushNotifications) {}
 
     public record Skill(String id, String name, String description, List<String> tags) {}
+
+    public record AgentInterface(String url, String protocolBinding, String protocolVersion) {}
 
     public record AgentCard(
             String name,
@@ -30,8 +33,24 @@ public class A2aCardService {
             Capabilities capabilities,
             List<String> defaultInputModes,
             List<String> defaultOutputModes,
-            List<Skill> skills
-    ) {}
+            List<Skill> skills,
+            List<AgentInterface> supportedInterfaces
+    ) {
+        public AgentCard(
+                String name,
+                String description,
+                String url,
+                String version,
+                String protocolVersion,
+                Capabilities capabilities,
+                List<String> defaultInputModes,
+                List<String> defaultOutputModes,
+                List<Skill> skills
+        ) {
+            this(name, description, url, version, protocolVersion, capabilities,
+                    defaultInputModes, defaultOutputModes, skills, List.of());
+        }
+    }
 
     private final AgentProperties props;
     private final ToolRegistry registry;
@@ -62,16 +81,18 @@ public class A2aCardService {
             );
         }
 
+        String rpcUrl = publicUrl + "/a2a";
         return new AgentCard(
                 props.name(),
                 props.description(),
-                publicUrl + "/a2a",
+                rpcUrl,
                 "0.1.0",
                 "0.3.0",
                 new Capabilities(false, false),
                 List.of("text"),
                 List.of("text"),
-                List.copyOf(grouped.values())
+                List.copyOf(grouped.values()),
+                List.of(new AgentInterface(rpcUrl, "JSONRPC", "1.0"))
         );
     }
 

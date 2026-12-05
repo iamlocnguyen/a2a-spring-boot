@@ -1,5 +1,7 @@
 package dev.a2a.agent.web;
 
+import dev.a2a.agent.peer.PeerAgentDtos.AskPeerRequest;
+import dev.a2a.agent.peer.PeerAgentDtos.AskPeerResponse;
 import dev.a2a.agent.peer.PeerAgentDtos.CreatePeerRequest;
 import dev.a2a.agent.peer.PeerAgentDtos.PeerAgentView;
 import dev.a2a.agent.peer.PeerAgentDtos.RefreshPeerRequest;
@@ -64,5 +66,10 @@ public class AgentPeerController {
     @PostMapping(path = "/{id}/refresh", consumes = MediaType.APPLICATION_JSON_VALUE)
     public PeerAgentView refreshPeer(@PathVariable UUID id, @RequestBody RefreshPeerRequest ignoredBody) {
         return peerService.refresh(id);
+    }
+
+    @PostMapping(path = "/{id}/ask", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AskPeerResponse askPeer(@PathVariable UUID id, @Valid @RequestBody AskPeerRequest request) {
+        return peerService.askPeerDirect(id, request);
     }
 }

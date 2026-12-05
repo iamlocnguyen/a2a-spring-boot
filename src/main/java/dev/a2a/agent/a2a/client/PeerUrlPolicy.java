@@ -9,6 +9,7 @@ import java.net.UnknownHostException;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.InetAddressFilter;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +30,7 @@ public class PeerUrlPolicy {
         InetAddress[] resolveAll(String host) throws UnknownHostException;
     }
 
+    @Autowired
     public PeerUrlPolicy(OutboundA2aProperties props) {
         this(props, InetAddress::getAllByName);
     }
