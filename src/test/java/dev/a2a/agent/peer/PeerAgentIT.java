@@ -119,4 +119,49 @@ class PeerAgentIT {
         mockMvc.perform(get("/api/agent/peers/{id}", created.id()))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void categoryTagsValidationAndPersistence_onPostgreSQL() throws Exception {
+        // S1 & S10: invalid category and invalid tag -> 400 ProblemDetail, DB remains empty
+        mockMvc.perform(post("/api/agent/peers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Bad Cat","baseUrl":"https://bad.example.com","enabled":true,"category":"HACKING"}
+                                """))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/agent/peers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Bad Tag","baseUrl":"https://bad.example.com","enabled":true,"category":"learning","tags":["bad tag!"]}
+                                """))
+                .andExpect(status().isBadRequest());
+        assertThat(peerRepository.count()).isZero();
+
+        // Happy path: create with learning category + tags and verify persisted in PostgreSQL
+        MvcResult createResult = mockMvc.perform(post("/api/agent/peers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Study Peer","baseUrl":"https://study.example.com","enabled":true,"category":"learning","tags":["english","luyen-noi"]}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("learning"))
+                .andExpect(jsonPath("$.tags[0]").value("english"))
+                .andExpect(jsonPath("$.tags[1]").value("luyen-noi"))
+                .andReturn();
+
+        PeerAgentView created = jsonMapper.readValue(
+                createResult.getResponse().getContentAsString(),
+                PeerAgentView.class
+        );
+
+        // Update category & tags
+        mockMvc.perform(put("/api/agent/peers/{id}", created.id())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":0,"name":"Study Peer","baseUrl":"https://study.example.com","enabled":true,"category":"research","tags":["ielts"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("research"))
+                .andExpect(jsonPath("$.tags[0]").value("ielts"));
+    }
 }

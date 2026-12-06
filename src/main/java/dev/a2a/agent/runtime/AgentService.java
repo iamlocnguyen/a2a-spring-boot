@@ -15,12 +15,15 @@ import dev.a2a.agent.store.MemoryService;
 import dev.a2a.agent.store.MemoryService.MemoryView;
 import dev.a2a.agent.tool.Channel;
 import dev.a2a.agent.tool.PeerInteraction;
+import dev.a2a.agent.tool.PeerMatchContext;
 import dev.a2a.agent.tool.RunState;
 import dev.a2a.agent.tool.ToolContext;
 import dev.a2a.common.BadRequestException;
 import dev.a2a.common.NotFoundException;
+import dev.a2a.common.TextNormalizer;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -136,15 +139,21 @@ public class AgentService {
 
         List<ConversationMessage> existing = messages.findByConversationIdOrderByCreatedAtAsc(conversation.getId());
         List<LlmMessage> history = toLlmHistory(existing);
-        String memoryContext = channel == Channel.LOCAL_UI && props.includeMemoryContext()
-                ? buildMemoryContext(userMessage)
-                : "";
+        String memoryContext = "";
+        PeerMatchContext peerMatchContext = PeerMatchContext.EMPTY;
+        if (channel == Channel.LOCAL_UI) {
+            if (props.includeMemoryContext()) {
+                memoryContext = buildMemoryContext(userMessage);
+            }
+            peerMatchContext = buildPeerMatchContext(userMessage, memoryContext);
+        }
 
         RunState runState = new RunState(
                 clock.instant().plus(props.runTimeout()),
                 props.maxPeerCalls(),
                 conversation.isTainted(),
-                allowedPeerIds
+                allowedPeerIds,
+                peerMatchContext
         );
         RunResult result = runtime.run(
                 history,
@@ -233,6 +242,14 @@ public class AgentService {
                         ? (LlmMessage) new LlmMessage.User(msg.getContent())
                         : new LlmMessage.Assistant(msg.getContent()))
                 .toList();
+    }
+
+    private PeerMatchContext buildPeerMatchContext(String userMessage, String memoryContext) {
+        Set<String> userTokens = TextNormalizer.tokenizeCapped(userMessage, 40);
+        Set<String> memoryTokens = memoryContext == null || memoryContext.isBlank()
+                ? Set.of()
+                : TextNormalizer.tokenizeCapped(memoryContext, 80);
+        return new PeerMatchContext(userTokens, memoryTokens);
     }
 
     private String buildMemoryContext(String userMessage) {

@@ -4,6 +4,7 @@ import dev.a2a.agent.store.AgentMemory;
 import dev.a2a.agent.store.AgentMemoryRepository;
 import dev.a2a.agent.store.MemoryEmbedding;
 import dev.a2a.agent.store.MemoryEmbeddingRepository;
+import dev.a2a.common.TextNormalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -159,18 +160,7 @@ public class MemoryRetriever {
     }
 
     static Set<String> tokenize(String raw) {
-        String normalized = VectorCodec.normalizeText(raw);
-        if (normalized.isEmpty()) {
-            return Set.of();
-        }
-        String[] parts = normalized.split("[^\\p{L}\\p{N}]+");
-        Set<String> tokens = new LinkedHashSet<>();
-        for (String part : parts) {
-            if (part.length() >= 2) {
-                tokens.add(part);
-            }
-        }
-        return tokens;
+        return TextNormalizer.tokenize(raw);
     }
 
     static double lexicalScore(Set<String> queryTokens, String targetText) {

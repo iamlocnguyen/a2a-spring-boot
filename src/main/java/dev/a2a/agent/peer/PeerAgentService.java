@@ -20,10 +20,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class PeerAgentService {
+
+    private static final int MAX_TAGS = 10;
+    private static final Pattern TAG_SLUG = Pattern.compile("^[a-z0-9][a-z0-9-]{0,31}$");
 
     private final PeerAgentRepository repository;
     private final PeerUrlPolicy urlPolicy;
@@ -107,6 +113,23 @@ public class PeerAgentService {
                 .toList();
     }
 
+    /**
+     * Centralized eligibility filter for LLM peer selection:
+     * enabled == true, status == READY, non-blank rpcUrl, and allowed by allowedPeerIds.
+     * allowedPeerIds == null means all eligible peers are allowed; empty set means none.
+     */
+    @Transactional(readOnly = true)
+    public List<PeerAgentView> listEligible(Set<UUID> allowedPeerIds) {
+        if (allowedPeerIds != null && allowedPeerIds.isEmpty()) {
+            return List.of();
+        }
+        return repository.findTop200ByEnabledTrueAndStatusOrderByNameAsc(PeerStatus.READY).stream()
+                .filter(p -> p.getRpcUrl() != null && !p.getRpcUrl().isBlank())
+                .filter(p -> allowedPeerIds == null || allowedPeerIds.contains(p.getId()))
+                .map(this::toView)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public PeerAgentView getById(UUID id) {
         return toView(findOrThrow(id));
@@ -122,7 +145,11 @@ public class PeerAgentService {
 
         UUID id = UUID.randomUUID();
         boolean enabled = request.enabled() == null || request.enabled();
+        PeerCategory category = PeerCategory.parseOrDefault(request.category(), PeerCategory.GENERAL);
+        String tagsCsv = normalizeTagsToCsv(request.tags());
         PeerAgent peer = new PeerAgent(id, name, baseUrl, enabled);
+        peer.setCategory(category);
+        peer.setTagsCsv(tagsCsv);
         if (request.bearerToken() != null && !request.bearerToken().isBlank()) {
             peer.setTokenCiphertext(cipher.encrypt(id, originOf(baseUrl), request.bearerToken()));
         }
@@ -161,6 +188,12 @@ public class PeerAgentService {
         peer.setBaseUrl(newBaseUrl);
         if (request.enabled() != null) {
             peer.setEnabled(request.enabled());
+        }
+        if (request.category() != null) {
+            peer.setCategory(PeerCategory.parseOrDefault(request.category(), PeerCategory.GENERAL));
+        }
+        if (request.tags() != null) {
+            peer.setTagsCsv(normalizeTagsToCsv(request.tags()));
         }
 
         if (clearToken) {
@@ -353,6 +386,43 @@ public class PeerAgentService {
         return scheme + "://" + host + suffix;
     }
 
+    private static String normalizeTagsToCsv(List<String> rawTags) {
+        if (rawTags == null || rawTags.isEmpty()) {
+            return null;
+        }
+        if (rawTags.size() > MAX_TAGS) {
+            throw new BadRequestException("At most " + MAX_TAGS + " tags are allowed.");
+        }
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String raw : rawTags) {
+            if (raw == null || raw.isBlank()) {
+                throw new BadRequestException("Peer tags must not be blank.");
+            }
+            String slug = raw.trim().toLowerCase(Locale.ROOT);
+            if (!TAG_SLUG.matcher(slug).matches()) {
+                throw new BadRequestException(
+                        "Invalid peer tag '" + raw.trim() + "'. Use 1-32 lowercase letters, digits, or hyphens."
+                );
+            }
+            normalized.add(slug);
+        }
+        return String.join(",", normalized);
+    }
+
+    static List<String> parseTagsCsv(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return List.of();
+        }
+        List<String> tags = new ArrayList<>();
+        for (String part : csv.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                tags.add(trimmed);
+            }
+        }
+        return List.copyOf(tags);
+    }
+
     private PeerAgentView toView(PeerAgent peer) {
         String cardName = null;
         String cardDescription = null;
@@ -382,7 +452,9 @@ public class PeerAgentService {
                 peer.getLastSyncedAt(),
                 cardName,
                 cardDescription,
-                skills
+                skills,
+                peer.getCategory().slug(),
+                parseTagsCsv(peer.getTagsCsv())
         );
     }
 

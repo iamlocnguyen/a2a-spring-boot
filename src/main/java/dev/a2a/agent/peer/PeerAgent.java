@@ -56,6 +56,13 @@ public class PeerAgent {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private PeerCategory category = PeerCategory.GENERAL;
+
+    @Column(name = "tags", length = 350)
+    private String tagsCsv;
+
     @Column(name = "last_error_code", length = 40)
     private String lastErrorCode;
 
@@ -164,6 +171,22 @@ public class PeerAgent {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public PeerCategory getCategory() {
+        return category == null ? PeerCategory.GENERAL : category;
+    }
+
+    public void setCategory(PeerCategory category) {
+        this.category = category == null ? PeerCategory.GENERAL : category;
+    }
+
+    public String getTagsCsv() {
+        return tagsCsv;
+    }
+
+    public void setTagsCsv(String tagsCsv) {
+        this.tagsCsv = tagsCsv;
     }
 
     public String getLastErrorCode() {

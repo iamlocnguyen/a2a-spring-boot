@@ -13,7 +13,11 @@ public interface PeerAgentRepository extends JpaRepository<PeerAgent, UUID> {
 
     List<PeerAgent> findByEnabledTrueOrderByNameAsc();
 
+    List<PeerAgent> findTop200ByEnabledTrueAndStatusOrderByNameAsc(PeerStatus status);
+
     boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByBaseUrlIgnoreCase(String baseUrl);
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
 }

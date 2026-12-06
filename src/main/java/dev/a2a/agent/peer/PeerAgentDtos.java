@@ -26,8 +26,16 @@ public final class PeerAgentDtos {
             String baseUrl,
             @Size(max = 1024, message = "Bearer token must not exceed 1024 characters.")
             String bearerToken,
-            Boolean enabled
-    ) {}
+            Boolean enabled,
+            @Size(max = 32, message = "Category must not exceed 32 characters.")
+            String category,
+            @Size(max = 10, message = "At most 10 tags are allowed.")
+            List<String> tags
+    ) {
+        public CreatePeerRequest(String name, String baseUrl, String bearerToken, Boolean enabled) {
+            this(name, baseUrl, bearerToken, enabled, null, null);
+        }
+    }
 
     public record UpdatePeerRequest(
             @NotNull(message = "Version is required.")
@@ -42,8 +50,23 @@ public final class PeerAgentDtos {
             @Size(max = 1024, message = "Bearer token must not exceed 1024 characters.")
             String bearerToken,
             Boolean clearToken,
-            Boolean enabled
-    ) {}
+            Boolean enabled,
+            @Size(max = 32, message = "Category must not exceed 32 characters.")
+            String category,
+            @Size(max = 10, message = "At most 10 tags are allowed.")
+            List<String> tags
+    ) {
+        public UpdatePeerRequest(
+                Long version,
+                String name,
+                String baseUrl,
+                String bearerToken,
+                Boolean clearToken,
+                Boolean enabled
+        ) {
+            this(version, name, baseUrl, bearerToken, clearToken, enabled, null, null);
+        }
+    }
 
     public record RefreshPeerRequest() {}
 
@@ -87,6 +110,32 @@ public final class PeerAgentDtos {
             Instant lastSyncedAt,
             String cardName,
             String cardDescription,
-            List<PeerSkillView> skills
-    ) {}
+            List<PeerSkillView> skills,
+            String category,
+            List<String> tags
+    ) {
+        public PeerAgentView(
+                UUID id,
+                Long version,
+                String name,
+                String baseUrl,
+                String rpcUrl,
+                String protocolVersion,
+                PeerStatus status,
+                boolean enabled,
+                boolean hasToken,
+                String lastErrorCode,
+                Instant lastSyncAttemptAt,
+                Instant lastSyncedAt,
+                String cardName,
+                String cardDescription,
+                List<PeerSkillView> skills
+        ) {
+            this(
+                    id, version, name, baseUrl, rpcUrl, protocolVersion, status, enabled,
+                    hasToken, lastErrorCode, lastSyncAttemptAt, lastSyncedAt,
+                    cardName, cardDescription, skills, PeerCategory.GENERAL.slug(), List.of()
+            );
+        }
+    }
 }

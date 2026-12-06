@@ -1,6 +1,7 @@
 package dev.a2a.agent.a2a.client;
 
 import dev.a2a.agent.a2a.client.PeerCallException.Code;
+import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -48,9 +49,10 @@ public class A2aV03Adapter implements A2aProtocolAdapter {
         }
         ObjectNode msgNode = params.putObject("message");
         msgNode.put("role", "user");
+        msgNode.put("messageId", UUID.randomUUID().toString());
         msgNode.putArray("parts")
                 .addObject()
-                .put("type", "text")
+                .put("kind", "text")
                 .put("text", message);
         return root;
     }

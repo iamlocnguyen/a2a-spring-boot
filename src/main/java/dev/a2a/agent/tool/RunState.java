@@ -18,23 +18,43 @@ public final class RunState {
     private final Instant deadline;
     private final int maxPeerCalls;
     private final Set<UUID> allowedPeerIds;
+    private final PeerMatchContext peerMatchContext;
     private final List<PeerInteraction> peerInteractions = new ArrayList<>();
     private int peerCallsUsed;
     private boolean tainted;
 
     public RunState() {
-        this(null, 4, false, null);
+        this(null, 4, false, null, PeerMatchContext.EMPTY);
     }
 
     public RunState(Instant deadline, int maxPeerCalls, boolean initiallyTainted) {
-        this(deadline, maxPeerCalls, initiallyTainted, null);
+        this(deadline, maxPeerCalls, initiallyTainted, null, PeerMatchContext.EMPTY);
     }
 
     public RunState(Instant deadline, int maxPeerCalls, boolean initiallyTainted, Set<UUID> allowedPeerIds) {
+        this(deadline, maxPeerCalls, initiallyTainted, allowedPeerIds, PeerMatchContext.EMPTY);
+    }
+
+    public RunState(
+            Instant deadline,
+            int maxPeerCalls,
+            boolean initiallyTainted,
+            Set<UUID> allowedPeerIds,
+            PeerMatchContext peerMatchContext
+    ) {
         this.deadline = deadline;
         this.maxPeerCalls = Math.max(0, maxPeerCalls);
         this.tainted = initiallyTainted;
         this.allowedPeerIds = allowedPeerIds == null ? null : Set.copyOf(allowedPeerIds);
+        this.peerMatchContext = peerMatchContext == null ? PeerMatchContext.EMPTY : peerMatchContext;
+    }
+
+    public Set<UUID> allowedPeerIds() {
+        return allowedPeerIds;
+    }
+
+    public PeerMatchContext peerMatchContext() {
+        return peerMatchContext;
     }
 
     public boolean isPeerAllowed(UUID peerId) {

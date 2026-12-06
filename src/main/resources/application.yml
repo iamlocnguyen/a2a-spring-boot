@@ -80,6 +80,8 @@ app:
     public-url: ${A2A_PUBLIC_URL:http://localhost:8080}
     inbound-token: ${A2A_INBOUND_TOKEN:}
     allowed-tools: ${A2A_ALLOWED_TOOLS:task_list,task_get,memory_search}
+    seed-peers:
+      enabled: ${A2A_SEED_PEERS_ENABLED:false}
     outbound:
       enabled: ${A2A_OUTBOUND_ENABLED:true}
       allowed-private-origins: ${A2A_ALLOWED_PRIVATE_ORIGINS:}
