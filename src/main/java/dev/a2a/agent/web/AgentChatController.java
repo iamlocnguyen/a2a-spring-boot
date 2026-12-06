@@ -10,7 +10,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,8 +32,13 @@ public class AgentChatController {
             UUID conversationId,
             @NotBlank(message = "Message is required.")
             @Size(max = 4000, message = "Message must not exceed 4000 characters.")
-            String message
-    ) {}
+            String message,
+            List<UUID> allowedPeerIds
+    ) {
+        public ChatRequest(UUID conversationId, String message) {
+            this(conversationId, message, null);
+        }
+    }
 
     public record ConversationSummary(UUID id, String title, Channel channel, boolean tainted, Instant updatedAt) {
         public ConversationSummary(UUID id, String title, Channel channel, Instant updatedAt) {
@@ -53,7 +60,15 @@ public class AgentChatController {
 
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
-        return agentService.chat(request.conversationId(), request.message(), Channel.LOCAL_UI);
+        if (request.allowedPeerIds() == null) {
+            return agentService.chat(request.conversationId(), request.message(), Channel.LOCAL_UI);
+        }
+        return agentService.chat(
+                request.conversationId(),
+                request.message(),
+                Channel.LOCAL_UI,
+                new HashSet<>(request.allowedPeerIds())
+        );
     }
 
     @GetMapping("/conversations")

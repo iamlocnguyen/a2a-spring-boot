@@ -267,21 +267,7 @@ public class PeerAgentService {
     }
 
     static String sanitizeUntrustedReply(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        StringBuilder out = new StringBuilder(raw.length());
-        raw.codePoints().forEach(cp -> {
-            // Strip C0/C1 control chars (except \n, \t) and Unicode bidi/zero-width overrides
-            boolean isAllowedWhitespace = cp == '\n' || cp == '\t';
-            boolean isControl = Character.isISOControl(cp) && !isAllowedWhitespace;
-            boolean isBidiOverride = (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069);
-            boolean isZeroWidth = cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0xFEFF;
-            if (!isControl && !isBidiOverride && !isZeroWidth) {
-                out.appendCodePoint(cp);
-            }
-        });
-        return out.toString();
+        return PeerOutputSanitizer.sanitize(raw);
     }
 
     private PeerSnapshot loadSnapshot(UUID id, boolean requireEnabled) {

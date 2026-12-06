@@ -14,6 +14,7 @@ import dev.a2a.agent.store.ConversationRepository;
 import dev.a2a.agent.store.MemoryService;
 import dev.a2a.agent.store.MemoryService.MemoryView;
 import dev.a2a.agent.tool.Channel;
+import dev.a2a.agent.tool.PeerInteraction;
 import dev.a2a.agent.tool.RunState;
 import dev.a2a.agent.tool.ToolContext;
 import dev.a2a.common.BadRequestException;
@@ -21,6 +22,7 @@ import dev.a2a.common.NotFoundException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -88,8 +90,14 @@ public class AgentService {
             UUID conversationId,
             String status,
             String reply,
-            List<ToolTrace> traces
-    ) {}
+            List<ToolTrace> traces,
+            boolean tainted,
+            List<PeerInteraction> peerInteractions
+    ) {
+        public ChatResponse(UUID conversationId, String status, String reply, List<ToolTrace> traces) {
+            this(conversationId, status, reply, traces, false, List.of());
+        }
+    }
 
     public record ConversationMessageView(
             UUID id,
@@ -119,6 +127,10 @@ public class AgentService {
     }
 
     public ChatResponse chat(UUID conversationId, String rawMessage, Channel channel) {
+        return chat(conversationId, rawMessage, channel, null);
+    }
+
+    public ChatResponse chat(UUID conversationId, String rawMessage, Channel channel, Set<UUID> allowedPeerIds) {
         String userMessage = normalizeMessage(rawMessage);
         Conversation conversation = resolveOrCreateConversation(conversationId, userMessage, channel);
 
@@ -131,7 +143,8 @@ public class AgentService {
         RunState runState = new RunState(
                 clock.instant().plus(props.runTimeout()),
                 props.maxPeerCalls(),
-                conversation.isTainted()
+                conversation.isTainted(),
+                allowedPeerIds
         );
         RunResult result = runtime.run(
                 history,
@@ -153,7 +166,9 @@ public class AgentService {
                 conversation.getId(),
                 result.status().name(),
                 result.text(),
-                result.traces()
+                result.traces(),
+                runState.isTainted(),
+                result.peerInteractions()
         );
     }
 

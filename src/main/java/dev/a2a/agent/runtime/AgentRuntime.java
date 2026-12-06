@@ -6,6 +6,7 @@ import dev.a2a.agent.llm.LlmMessage.ToolResult;
 import dev.a2a.agent.llm.LlmProvider;
 import dev.a2a.agent.llm.LlmReply;
 import dev.a2a.agent.tool.Channel;
+import dev.a2a.agent.tool.PeerInteraction;
 import dev.a2a.agent.tool.RunState;
 import dev.a2a.agent.tool.ToolContext;
 import dev.a2a.agent.tool.ToolDefinition;
@@ -34,7 +35,16 @@ public class AgentRuntime {
 
     public record ToolTrace(String name, String argsSummary, String outcome) {}
 
-    public record RunResult(Status status, String text, List<ToolTrace> traces) {}
+    public record RunResult(
+            Status status,
+            String text,
+            List<ToolTrace> traces,
+            List<PeerInteraction> peerInteractions
+    ) {
+        public RunResult(Status status, String text, List<ToolTrace> traces) {
+            this(status, text, traces, List.of());
+        }
+    }
 
     private static final String LOCAL_SYSTEM_PROMPT = """
             You are %s, an A2A data-gathering and orchestrator agent.
@@ -93,14 +103,15 @@ public class AgentRuntime {
                 return new RunResult(
                         Status.TIMEOUT,
                         "Agent stopped because the run timeout was reached.",
-                        List.copyOf(traces)
+                        List.copyOf(traces),
+                        runState.peerInteractions()
                 );
             }
 
             List<ToolDefinition> allowedTools = registry.definitions(effectiveCtx);
             LlmReply reply = llm.generate(systemPrompt, List.copyOf(working), allowedTools);
             if (reply.calls() == null || reply.calls().isEmpty()) {
-                return new RunResult(Status.COMPLETED, reply.text(), List.copyOf(traces));
+                return new RunResult(Status.COMPLETED, reply.text(), List.copyOf(traces), runState.peerInteractions());
             }
 
             if (reply.opaque() != null) {
@@ -113,7 +124,8 @@ public class AgentRuntime {
                     return new RunResult(
                             totalToolCalls >= props.maxToolCalls() ? Status.MAX_STEPS : Status.TIMEOUT,
                             "Agent stopped after reaching execution limits.",
-                            List.copyOf(traces)
+                            List.copyOf(traces),
+                            runState.peerInteractions()
                     );
                 }
                 totalToolCalls++;
@@ -131,7 +143,8 @@ public class AgentRuntime {
         return new RunResult(
                 Status.MAX_STEPS,
                 "Agent stopped after reaching the maximum number of reasoning steps.",
-                List.copyOf(traces)
+                List.copyOf(traces),
+                runState.peerInteractions()
         );
     }
 
