@@ -7,3 +7,10 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+  ai:
+    model:
+      chat: none
+
+a2a:
+  chat:
+    provider: stub

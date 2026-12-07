@@ -1,0 +1,9 @@
+# Activate with: --spring.profiles.active=llm (requires GEMINI_API_KEY in .env or environment)
+a2a:
+  chat:
+    provider: llm
+
+spring:
+  ai:
+    model:
+      chat: google-genai

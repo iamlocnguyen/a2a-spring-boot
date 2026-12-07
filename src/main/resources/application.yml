@@ -22,6 +22,23 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  ai:
+    model:
+      chat: ${A2A_AI_MODEL_CHAT:none}
+    retry:
+      max-attempts: 2
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          model: ${GEMINI_MODEL:gemini-2.5-flash}
+          max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:1024}
+
+a2a:
+  chat:
+    provider: ${A2A_CHAT_PROVIDER:stub}
+    system-prompt: ${A2A_CHAT_SYSTEM_PROMPT:You are a helpful assistant. Reply concisely in the same language as the user.}
+    max-history-chars: ${A2A_CHAT_MAX_HISTORY_CHARS:24000}
 
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
@@ -30,68 +47,6 @@ server:
     include-message: never
     include-stacktrace: never
     include-exception: false
-
-app:
-  cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081,http://127.0.0.1:8081}
-  llm:
-    provider: ${APP_LLM_PROVIDER:gemini}
-    vertex:
-      project-id: ${VERTEX_PROJECT_ID:}
-      location: ${VERTEX_LOCATION:}
-      endpoint-id: ${VERTEX_ENDPOINT_ID:}
-      access-token: ${VERTEX_ACCESS_TOKEN:}
-      credentials-path: ${GOOGLE_APPLICATION_CREDENTIALS:}
-  gemini:
-    api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-3.6-flash}
-    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
-  agent:
-    name: ${AGENT_NAME:Personal A2A Orchestrator}
-    description: ${AGENT_DESCRIPTION:Discovers peer A2A agents, inspects their skills, and delegates requests to gather data.}
-    max-steps: 6
-    max-tool-calls: 10
-    run-timeout: 60s
-    max-peer-calls: ${AGENT_MAX_PEER_CALLS:4}
-    include-memory-context: ${AGENT_INCLUDE_MEMORY_CONTEXT:true}
-    memory:
-      auto-extract: ${AGENT_MEMORY_AUTO_EXTRACT:true}
-      async-extract: false
-      max-facts-per-turn: 3
-      max-retrieved: 6
-      max-context-chars: 1500
-      candidate-limit: 2000
-      min-semantic-score: 0.40
-      min-lexical-score: 0.20
-      embedding:
-        enabled: ${AGENT_MEMORY_EMBEDDINGS_ENABLED:true}
-        model: ${AGENT_MEMORY_EMBEDDING_MODEL:gemini-embedding-2}
-        dimensions: ${AGENT_MEMORY_EMBEDDING_DIMENSIONS:768}
-    training:
-      export:
-        enabled: ${AGENT_TRAINING_EXPORT_ENABLED:false}
-        max-examples: 500
-        max-example-bytes: 65536
-        max-output-bytes: 10485760
-    plugins:
-      task:
-        write-enabled: ${AGENT_TASK_WRITE_ENABLED:false}
-  a2a:
-    public-url: ${A2A_PUBLIC_URL:http://localhost:8080}
-    inbound-token: ${A2A_INBOUND_TOKEN:}
-    allowed-tools: ${A2A_ALLOWED_TOOLS:task_list,task_get,memory_search}
-    seed-peers:
-      enabled: ${A2A_SEED_PEERS_ENABLED:false}
-    outbound:
-      enabled: ${A2A_OUTBOUND_ENABLED:true}
-      allowed-private-origins: ${A2A_ALLOWED_PRIVATE_ORIGINS:}
-      peer-token-key: ${A2A_PEER_TOKEN_KEY:}
-      connect-timeout: 3s
-      call-timeout: 20s
-      max-card-bytes: 262144
-      max-response-bytes: 524288
-      max-result-chars: 12000
-      max-skills-per-card: 50
 
 management:
   endpoints:
