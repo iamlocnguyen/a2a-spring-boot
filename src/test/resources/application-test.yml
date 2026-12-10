@@ -14,3 +14,5 @@ spring:
 a2a:
   chat:
     provider: stub
+  outbound:
+    allow-loopback: true

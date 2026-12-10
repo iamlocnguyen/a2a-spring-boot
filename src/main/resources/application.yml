@@ -39,6 +39,16 @@ a2a:
     provider: ${A2A_CHAT_PROVIDER:stub}
     system-prompt: ${A2A_CHAT_SYSTEM_PROMPT:You are a helpful assistant. Reply concisely in the same language as the user.}
     max-history-chars: ${A2A_CHAT_MAX_HISTORY_CHARS:24000}
+  outbound:
+    allow-loopback: ${A2A_OUTBOUND_ALLOW_LOOPBACK:false}
+    connect-timeout-ms: ${A2A_OUTBOUND_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${A2A_OUTBOUND_READ_TIMEOUT_MS:20000}
+    max-response-bytes: ${A2A_OUTBOUND_MAX_RESPONSE_BYTES:262144}
+    max-peers: ${A2A_OUTBOUND_MAX_PEERS:50}
+    max-tool-calls-per-turn: ${A2A_OUTBOUND_MAX_TOOL_CALLS_PER_TURN:3}
+    tools-enabled: ${A2A_OUTBOUND_TOOLS_ENABLED:true}
+    peer-only: ${A2A_OUTBOUND_PEER_ONLY:true}
+    token-encryption-key: ${A2A_PEER_TOKEN_KEY:}
 
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
